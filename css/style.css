@@ -914,6 +914,72 @@ body[data-cursor="pixel"],body[data-cursor="pixel"] *{cursor:url("data:image/svg
 .pt-star{border-radius:50%;background:#fff;animation:k-star 3s ease-in-out infinite}
 @keyframes k-star{0%,100%{opacity:.2}50%{opacity:1}}
 
+/* ===== ∅ (100번째 속성): 게임이 고장 난 듯한 연출 ===== */
+.nl-glitch{inset:0}
+.nl-glitch img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;-webkit-user-drag:none}
+.nl-gh{position:absolute;inset:0;z-index:-1;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+  -webkit-mask-position:center;mask-position:center;animation:k-nl-gh 1.7s steps(1,end) infinite}
+.nl-gh.r{background:#ff1748;--gx:-2.4%;--gy:.6%}
+.nl-gh.c{background:#00f0ff;--gx:2.4%;--gy:-.6%;animation-duration:2.3s;animation-delay:-.7s}
+@keyframes k-nl-gh{0%{translate:var(--gx) var(--gy)}30%{translate:calc(var(--gx)*2.6) 0}34%{translate:var(--gx) var(--gy)}
+  60%{translate:calc(var(--gx)*-1) calc(var(--gy)*3)}63%{translate:var(--gx) var(--gy)}85%{translate:calc(var(--gx)*4) 0}88%{translate:var(--gx) var(--gy)}}
+.nl-sl{position:absolute;inset:0;animation:k-nl-sl var(--d) steps(1,end) var(--dl) infinite}
+.nl-sl.inv img{filter:invert(1) hue-rotate(180deg) saturate(3)}
+.nl-sl.hue img{filter:hue-rotate(var(--h)) saturate(4) contrast(1.4)}
+@keyframes k-nl-sl{0%{transform:translateX(var(--dx));opacity:1}18%{transform:translateX(calc(var(--dx)*-1.6))}24%{transform:none;opacity:0}
+  58%{transform:translateX(calc(var(--dx)*2.2));opacity:1}63%{transform:translateX(calc(var(--dx)*-.5))}68%{transform:none;opacity:0}
+  86%{transform:translateX(calc(var(--dx)*-2.8));opacity:1}90%{opacity:0}}
+.a-nl-jit{animation:k-nl-jit 2.6s steps(1,end) infinite}
+@keyframes k-nl-jit{0%{transform:none}12%{transform:translate(-3%,0) skewX(-14deg)}14%{transform:translate(4%,1%) scaleY(.92)}16%{transform:none}
+  47%{transform:skewX(9deg) translateX(2%)}49%{transform:none}71%{transform:translate(0,-3%) scaleX(1.12)}72%{transform:translate(-5%,2%) skewX(18deg)}74%{transform:none}}
+.nl-bg{position:absolute;inset:0;background:
+  repeating-linear-gradient(0deg,transparent 0 3.1cqh,rgba(0,255,200,.05) 3.1cqh 3.3cqh),
+  linear-gradient(180deg,transparent 22%,rgba(255,0,90,.22) 22% 25%,transparent 25% 61%,rgba(0,220,255,.2) 61% 62.5%,transparent 62.5% 80%,rgba(255,255,255,.12) 80% 81%,transparent 81%);
+  animation:k-nl-bg 3.1s steps(1,end) infinite}
+@keyframes k-nl-bg{0%{transform:none}40%{transform:translateY(7cqh)}43%{transform:translateY(-12cqh) scaleY(1.4)}46%{transform:none}77%{transform:translateY(19cqh)}79%{transform:none}}
+.nl-blk{position:absolute;animation:k-nl-blk var(--d) steps(1,end) var(--dl) infinite;mix-blend-mode:difference}
+@keyframes k-nl-blk{0%,54%{opacity:0}55%{opacity:1}61%{opacity:0;transform:translateX(6cqw)}62%{opacity:1}68%,100%{opacity:0}}
+.nl-txt{position:absolute;font:700 3.2cqw/1 ui-monospace,Consolas,monospace;color:#ff3b5c;text-shadow:.4cqw 0 #00f0ff;white-space:nowrap;
+  animation:k-nl-blk var(--d) steps(1,end) var(--dl) infinite}
+.nl-scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 .5cqw,transparent .5cqw 1cqw);mix-blend-mode:multiply}
+.nl-tear{position:absolute;left:0;right:0;height:9cqh;top:var(--y);backdrop-filter:invert(1) hue-rotate(90deg);
+  animation:k-nl-tear var(--d) steps(1,end) var(--dl) infinite}
+@keyframes k-nl-tear{0%,70%{opacity:0;transform:none}71%{opacity:1;transform:translateX(-5cqw)}74%{transform:translateX(7cqw) scaleY(.4)}77%,100%{opacity:0}}
+
+/* ∅가 화면에 있으면: 페이지 일부가 깨지고, 제자리에서 벗어나 비틀리고, 글리치가 번짐 */
+:root[data-null] h1{animation:k-nl-ui 2.2s steps(1,end) infinite;text-shadow:3px 0 #ff1748,-3px 0 #00d8ff}
+:root[data-null] .result b{animation:k-nl-ui 1.7s steps(1,end) -.6s infinite;text-shadow:2px 0 #ff1748,-2px 0 #00d8ff}
+:root[data-null] .roll{animation:k-nl-ui 3.1s steps(1,end) -1.2s infinite}
+@keyframes k-nl-ui{0%{clip-path:none;translate:0}20%{clip-path:inset(10% 0 55% 0);translate:-9px 0}22%{clip-path:inset(60% 0 8% 0);translate:11px 0}24%{clip-path:none;translate:0}
+  63%{clip-path:inset(35% 0 40% 0);translate:6px 0}65%{clip-path:none;translate:0;filter:invert(1)}66%{filter:none}}
+:root[data-null] .book{transform:translate(18px,14px) rotate(2.3deg) skewX(-2deg);transform-origin:20% 0;transition:transform .5s cubic-bezier(.3,1.6,.5,1);
+  box-shadow:-6px 0 0 rgba(255,23,72,.35),6px 0 0 rgba(0,216,255,.35)}
+:root[data-null] .stats .stat:nth-child(3){transform:translate(-34px,30px) rotate(-17deg);transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+:root[data-null] .stats .stat:nth-child(1){transform:skewX(-22deg) translateY(-6px)}
+:root[data-null] .stats .stat:nth-child(2){filter:blur(1.6px) contrast(3)}
+:root[data-null] .tabs button:nth-child(3){transform:translateY(22px) rotate(11deg);transition:transform .5s}
+:root[data-null] .tabs button:nth-child(5){transform:scaleX(-1)}
+:root[data-null] .roll{transform:rotate(-2.6deg) translateX(-12px)}
+:root[data-null] .result{transform:skewY(1.6deg) translateX(14px);box-shadow:5px 0 0 rgba(255,23,72,.3),-5px 0 0 rgba(0,216,255,.3)}
+:root[data-null] .toggles{transform:translate(40px,4px) rotate(4deg)}
+:root[data-null] .pane{animation:k-nl-pane 4.3s steps(1,end) infinite}
+@keyframes k-nl-pane{0%{transform:none}31%{transform:translateX(-14px) skewX(6deg)}32%{transform:translateX(9px)}33%{transform:none}81%{transform:translateY(5px);filter:hue-rotate(160deg)}83%{transform:none;filter:none}}
+html[data-null],html[data-null] body{overflow-x:clip}
+#nullFx{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+#nullFx .scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.07) 0 2px,transparent 2px 4px)}
+#nullFx .bar{position:absolute;left:0;right:0;top:0;padding:6px 14px;background:#c4002f;color:#fff;font:600 13px/1.4 ui-monospace,Consolas,monospace;
+  letter-spacing:.3px;box-shadow:0 2px 0 #00d8ff;animation:k-nl-bar 2.8s steps(1,end) infinite}
+@keyframes k-nl-bar{0%{opacity:1}46%{opacity:0}48%{opacity:1;translate:-14px 0}50%{translate:0}}
+#nullFx .err{position:absolute;right:18px;bottom:18px;width:min(440px,calc(100vw - 36px));background:rgba(12,6,16,.93);color:#ff7d93;border:1.5px solid #ff1748;
+  border-radius:6px;padding:12px 14px;font:12px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;box-shadow:4px 4px 0 rgba(0,216,255,.45);
+  animation:k-nl-ui 3.7s steps(1,end) -2s infinite}
+#nullFx .err b{color:#fff;font-weight:700}
+#nullFx .err i{color:#8c86a8;font-style:normal}
+#nullFx .tear{position:absolute;left:0;right:0;height:34px;backdrop-filter:invert(1) hue-rotate(90deg);opacity:0;animation:k-nl-tear 3.3s steps(1,end) infinite}
+#nullFx .crash{position:absolute;inset:0;background:repeating-linear-gradient(0deg,#000 0 3px,#1b0010 3px 6px);animation:k-nl-crash .7s steps(1,end) forwards}
+@keyframes k-nl-crash{0%{opacity:1}30%{opacity:0}40%{opacity:1;transform:translateX(-30px)}55%{opacity:.6;transform:none}70%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){:root[data-null] *,#nullFx *{animation:none!important}#nullFx .crash{display:none}}
+
 /* reveal moment */
 .stage.reveal{animation:k-reveal .55s cubic-bezier(.2,1.4,.4,1)}
 @keyframes k-reveal{0%{transform:scale(.9);filter:brightness(2.2)}100%{transform:none;filter:none}}

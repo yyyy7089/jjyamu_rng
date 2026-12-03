@@ -163,6 +163,25 @@ const FX = {
     layer.querySelectorAll(".kw").forEach(w=>{const half=parseFloat(w.style.getPropertyValue("--half")),t=Math.tan(half*Math.PI/180)*70;
       w.style.clipPath=`polygon(50% 50%, ${(50-t).toFixed(1)}% -20%, ${(50+t).toFixed(1)}% -20%)`});
   },
+  /* ---- ∅: 캐릭터 중심 글리치 (색 분리 잔상 + 찢어진 띠가 튐) ---- */
+  nullChar(box,src){
+    const m=`-webkit-mask-image:url("${src}");mask-image:url("${src}")`;
+    let s=`<div class="nl-gh r" style='${m}'></div><div class="nl-gh c" style='${m}'></div>`;
+    const bands=[[6,15],[19,24],[31,44],[47,52],[58,71],[76,80],[84,96]];
+    bands.forEach(([a,b],i)=>{const kind=i%3===1?" inv":i%3===2?" hue":"";
+      s+=`<div class="nl-sl${kind}" style="clip-path:inset(${a}% -20% ${100-b}% -20%);--dx:${(i%2?-1:1)*(4+i*1.3)}%;--d:${(1.3+i*.37).toFixed(2)}s;--dl:${(-i*.53).toFixed(2)}s;--h:${i*70}deg"><img src="${src}" alt=""></div>`});
+    box.innerHTML=s;
+  },
+  nullBack(layer){ layer.innerHTML=`<div class="nl-bg"></div>`; },
+  nullFront(layer){
+    const R=(a,b)=>(a+Math.random()*(b-a)).toFixed(1);
+    let s=`<div class="nl-scan"></div>`;
+    for(let i=0;i<9;i++) s+=`<div class="nl-blk" style="left:${R(0,85)}%;top:${R(0,92)}%;width:${R(6,30)}%;height:${R(1.5,7)}%;background:${["#ff1748","#00f0ff","#fff","#39ff14","#000"][i%5]};--d:${R(1.4,3.4)}s;--dl:-${R(0,3)}s"></div>`;
+    ["NULL","∅","ERR 0x00000000","undefined","NaN","[object Object]","???"].forEach((t,i)=>
+      s+=`<div class="nl-txt" style="left:${R(2,70)}%;top:${R(3,93)}%;--d:${R(1.6,3.6)}s;--dl:-${R(0,3)}s">${t}</div>`);
+    for(let i=0;i<3;i++) s+=`<div class="nl-tear" style="--y:${R(5,85)}%;--d:${R(1.8,3.2)}s;--dl:-${R(0,3)}s"></div>`;
+    layer.innerHTML=s;
+  },
   /* ---- 창세: 성운, 나선 은하, 행성 ---- */
   genesisBack(layer,env){
     let neb=""; [["#ff4fd8",22,28],["#35d6ff",72,70],["#ffc94a",64,18],["#8c5bff",30,78],["#4fffb8",85,40]].forEach(([c,x,y],i)=>{
@@ -437,5 +456,7 @@ const ATTRS = [
   {id:"genesis", name:"창세",       p:86000000,apply:c=>{c.bg.push({image:"linear-gradient(#04020c,#0c0626)"});c.particles.push({type:"star",n:60,back:true});c.layers.push({back:true,build:FX.genesisBack});c.layers.push({back:false,build:FX.planets});c.particles.push({type:"gold",n:10});c.shadows.push(u=>`drop-shadow(0 0 ${1.2*u}px #fff) drop-shadow(0 0 ${3.5*u}px #ffe7a0) drop-shadow(0 0 ${8*u}px rgba(190,120,255,.7))`)}},
   {id:"descent", name:"강림",       p:100000000,apply:c=>{c.bg.push({image:"radial-gradient(circle at 50% 46%,rgba(255,236,180,.35),transparent 58%),linear-gradient(180deg,#140d2e,#2e1d57 60%,#4a2c6e)"});c.layers.push({back:true,build:FX.magicCircle});c.layers.push({back:true,build:FX.pillar});c.particles.push({type:"mote",n:22});c.overlays.push("o-sheen");c.shadows.push(u=>`drop-shadow(0 0 ${1.2*u}px #fffbe8) drop-shadow(0 0 ${3*u}px #ffd76a) drop-shadow(0 0 ${7*u}px rgba(255,200,90,.55))`)}},
   {id:"kaleido", name:"만화경",     p:150000000, apply:c=>{c.bg.push({image:"radial-gradient(circle,#1b1033,#05030c 75%)"});c.layers.push({back:true,scene:true,build:FX.kaleido});c.shadows.push(u=>`drop-shadow(0 0 ${1.2*u}px #fff) drop-shadow(0 0 ${4*u}px rgba(180,140,255,.9))`)}},
-  {id:"day",     name:"하루",       p:500000000, apply:c=>{c.layers.push({back:true,scene:true,build:FX.day});c.overlays.push("o-dl");c.overlays.push("o-dl2");c.fxAnims.push("a-dayshadow")}},
+  {id:"day",     name:"하루",       p:200000000, apply:c=>{c.layers.push({back:true,scene:true,build:FX.day});c.overlays.push("o-dl");c.overlays.push("o-dl2");c.fxAnims.push("a-dayshadow")}},
+  // 100번째 속성. 무대 밖 페이지 전체에도 영향을 줌 (setNull)
+  {id:"null",    name:"∅",          p:404404404, apply:c=>{c.bg.push({image:"linear-gradient(160deg,#0b0a14,#1d0f2a 55%,#08161c)"});c.layers.push({back:true,build:FX.nullBack});c.layers.push({back:false,build:FX.nullFront});c.acc.push({cls:"nl-glitch"});c.fxAnims.push("a-nl-jit")}},
 ];

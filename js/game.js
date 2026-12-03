@@ -221,6 +221,7 @@ function renderStage(el,ids,opt={}){
   if(!c.invisible) for(const o of c.overlays) addOv(o);
   if(!c.invisible&&c.silhouette) addOv("o-sil");
   for(const a of c.acc){const d=document.createElement("div");d.className="acc "+a.cls;if(a.text)d.textContent=a.text;if(a.html)d.innerHTML=a.html;fx.appendChild(d)}
+  fx.querySelectorAll(".nl-glitch").forEach(d=>FX.nullChar(d,src));
   if(c.doodle){ const id="fxf"+(++FILTER_SEQ);
     el.insertAdjacentHTML("beforeend",`<svg class="fdefs" aria-hidden="true"><filter id="${id}" x="-5%" y="-5%" width="110%" height="110%">
       <feTurbulence type="turbulence" baseFrequency="0.035" numOctaves="2" seed="1" result="n"/>
@@ -496,17 +497,20 @@ function sfxTone(ctx,dest,f,t,dur,{type="sine",gain=.2,att=.005,rel=null,glide=n
   if(glide) o.frequency.exponentialRampToValueAtTime(glide,t+dur);
   g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(gain,t+att);
   g.gain.setTargetAtTime(0,t+att,rel??dur/4);
-  if(PK==="orch"){const lp=ctx.createBiquadFilter();lp.type="lowpass";lp.frequency.value=1900;o.connect(lp).connect(g)} else o.connect(g);
-  g.connect(dest); if(verb){const s=ctx.createGain();s.gain.value=verb;g.connect(s).connect(SFX.verb)}
+  let lp=null; if(PK==="orch"){lp=ctx.createBiquadFilter();lp.type="lowpass";lp.frequency.value=1900;o.connect(lp).connect(g)} else o.connect(g);
+  let snd=null; g.connect(dest); if(verb){snd=ctx.createGain();snd.gain.value=verb;g.connect(snd).connect(SFX.verb)}
   o.start(t); o.stop(t+dur+(rel??dur/4)*6);
+  o.onended=()=>{try{o.disconnect();lp&&lp.disconnect();g.disconnect();snd&&snd.disconnect()}catch(e){}};   // 끝난 소리는 연결을 끊어 메모리에서 빠지게 함
   return o;
 }
 function sfxNoise(ctx,dest,t,dur,{type="bandpass",f0=400,f1=6000,q=1,gain=.2,att=.01,verb=.4}={}){
   const s=ctx.createBufferSource(); s.buffer=SFX.noise; s.loop=true;
   const fl=ctx.createBiquadFilter(); fl.type=type; fl.Q.value=q; fl.frequency.setValueAtTime(f0,t); fl.frequency.exponentialRampToValueAtTime(f1,t+dur);
   const g=ctx.createGain(); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(gain,t+att);
-  s.connect(fl).connect(g).connect(dest); if(verb){const v=ctx.createGain();v.gain.value=verb;g.connect(v).connect(SFX.verb)}
-  s.start(t); s.stop(t+dur+2); return g;
+  let v=null; s.connect(fl).connect(g).connect(dest); if(verb){v=ctx.createGain();v.gain.value=verb;g.connect(v).connect(SFX.verb)}
+  s.start(t); s.stop(t+dur+2);
+  s.onended=()=>{try{s.disconnect();fl.disconnect();g.disconnect();v&&v.disconnect()}catch(e){}};
+  return g;
 }
 const SEMI=n=>Math.pow(2,n/12);
 // 등급별·특성별 화음 (근음 Hz, 반음 간격)
@@ -523,6 +527,7 @@ function traitChord(p){const lg=Math.log10(p);
 /* 연출 하나의 소리. 미리 '모으기'까지 예약하고, flash()에서 터지는 소리를 냄 */
 function cineSound({level,traitP,hold}){
   if(!SFX.on) return null;
+  if(level!=null&&!tierSnd(level)){ if(!traitP) return null; level=null; }   // 등급 소리를 껐으면 희귀 특성 소리만
   const ctx=audioCtx(); if(!ctx) return null; sfxBus(ctx);
   const isTrait=level==null, ch=isTrait?traitChord(traitP):CINE_CHORD[level];
   const big=isTrait?Math.min(3,Math.max(0,Math.log10(traitP)-5)/1.5):level-4;   // 0(가장 약함) ~ 4(무한)
@@ -573,12 +578,17 @@ function cineSound({level,traitP,hold}){
     for(let i=0;i<n;i++){const s=ch.iv[i%ch.iv.length]+12*(2+(i/ch.iv.length|0)%2);
       sfxTone(ctx,post,ch.root*SEMI(s),t+.25+i*(isTrait?.09:.06),.6,{gain:.03,rel:.3,verb:1})}
     setTimeout(()=>{try{pre.disconnect()}catch(e){}},2000);
+    setTimeout(()=>{try{post.disconnect()}catch(e){}},(ring+8)*1000);
   }};
 }
 // 영웅: 연출 없이 결과가 나올 때 짧은 화음
-const REVEAL_CHORD={3:{root:440,iv:[0,4,7,12,16]}};   // 영웅만 (희귀는 소리 없음)
+const REVEAL_CHORD={2:{root:392,iv:[0,4,7,12]},3:{root:440,iv:[0,4,7,12,16]}};   // 희귀, 영웅 (전설 이상은 연출 효과음)
+/* 등급별 소리 (상점 "등급별 소리 설정"): 끈 등급은 소리 없음. 아직 뽑지 못한 등급은 설정에 안 보이고 항상 켜짐 */
+const TIER_SND_FROM=2;
+function tierFound(i){ return Object.keys(state.combos).some(k=>{const t=tier(denOf(k?k.split(","):[]));return t&&t.i===i}) }
+function tierSnd(i){ const m=state.cfg.tsnd; return !(owns("tiersnd")&&m&&m[i]===false&&tierFound(i)) }
 function revealChord(level){
-  if(!SFX.on) return;
+  if(!SFX.on||!tierSnd(level)) return;
   const ch=REVEAL_CHORD[level]; if(!ch) return;
   const ctx=audioCtx(); if(!ctx) return; sfxBus(ctx);
   const t=ctx.currentTime+.02, ring=level>=3?1.6:1.1;
@@ -720,6 +730,12 @@ function keepAlive(on){
   renderLowNote();
 }
 function renderLowNote(){ const n=$("#lowNote"); if(n) n.hidden=!KEEP.osc; }
+/* 자동 굴리기 멈춤 기준 (설정 탭)
+   등급: 희귀 ~ 신화 초과(=초월 이상, 항상 멈춤). 뽑아 본 등급만 고를 수 있음
+   속성: 1/1만 ~ 1/1억 (10배 단위, 1/1억 이상은 항상 멈춤). 뽑지 않았어도 고를 수 있음 */
+const AUTO_STOP_MAX=6, AUTO_ATTR_MAX=8;
+function autoStopTier(){ const v=owns("autotier")?state.cfg.autoTier:null; return v>=2&&v<AUTO_STOP_MAX&&tierFound(v)?v:AUTO_STOP_MAX }
+function autoStopAttr(){ const v=owns("autoattr")?state.cfg.autoAttr:null; return v>=4&&v<AUTO_ATTR_MAX?v:AUTO_ATTR_MAX }
 function setAuto(on){
   keepAlive(on);
   AUTO.on=on; AUTO.since=Date.now(); AUTO.next=AUTO.since+autoInterval();
@@ -728,6 +744,8 @@ function setAuto(on){
   $("#rollHint").textContent=on?autoHint():MANUAL_HINT;
   renderAutoTip();
 }
+let HIDDEN_DIRTY=false;
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&HIDDEN_DIRTY){ HIDDEN_DIRTY=false; renderMain(false); renderPanes(); } });
 function roll(src){
   if(AUTO.on&&src!=="auto") return;
   if(remaining()>0||CINE.active) return;
@@ -744,14 +762,16 @@ function roll(src){
   state.points++; if(src==="auto") state.auto++; else { state.manual++; playClick(); }
   state.hours[new Date().getHours()]++;
   lastRollInfo={ids,newAttrs,newCombo,t:now};
+  // 설정한 등급 이상, 또는 설정한 확률 이상의 속성이 나오면 자동 굴리기를 끔 (기본: 신화 초과, 1/1억)
+  if(AUTO.on&&(ids.some(id=>AMAP[id].p>=10**autoStopAttr())||denBig(ids)>=BigInt(TIERS[autoStopTier()].min))) setAuto(false);
   persist();
   renderStats();
   const ci=cineInfo(ids);
   if(ci&&!rmotion()&&!document.hidden){
     cinematic({...ci,onFlash:()=>{renderMain(true);renderPanes()}});
   } else {
-    renderMain(true); renderPanes();
-    if(ci&&document.hidden) cineSoundOnly(ci);
+    if(document.hidden){ HIDDEN_DIRTY=true; if(ci) cineSoundOnly(ci); }   // 안 보이는 탭에서는 그리지 않고, 돌아왔을 때 한 번만 그림
+    else { renderMain(true); renderPanes(); }
   }
 }
 /* 다른 탭에 있을 때: 화면 연출은 생략하고 효과음만 그대로 재생 */
@@ -773,10 +793,43 @@ function probHTML(ids,label){
   return `<div class="prob"><span class="lbl">${label}</span><b>1 / ${fmtDen(d,denBig(ids))}</b>${t?`<span class="tier ${t.c}">${t.n}</span>`:""}</div>`;
 }
 
+/* ∅: 지금 보이는 결과에 있으면 게임이 고장 난 것처럼 연출 (결과가 바뀌면 원래대로)
+   글자 일부를 깨진 문자로 바꾸고(원래 글자는 보관했다가 되돌림), 나머지는 CSS(:root[data-null])가 담당 */
+const NULL_SAVED=[];
+function mojibake(s){
+  const C1="€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
+  return [...new TextEncoder().encode(s)].map(b=>b>=0x80&&b<0xA0?C1[b%C1.length]:String.fromCharCode(b)).join("");
+}
+function setNull(on){
+  const r=document.documentElement; if(on===r.hasAttribute("data-null")) return;
+  r.toggleAttribute("data-null",on);
+  document.getElementById("nullFx")?.remove();
+  while(NULL_SAVED.length){const [n,t]=NULL_SAVED.pop(); n.nodeValue=t}
+  if(!on) return;
+  const firstText=el=>el&&[...el.childNodes].find(n=>n.nodeType===3&&n.nodeValue.trim());
+  const brk=(n,f)=>{if(!n)return; NULL_SAVED.push([n,n.nodeValue]); n.nodeValue=f(n.nodeValue)};
+  brk(firstText($("h1")),()=>"jj▒amu.r\uFFFDg");
+  document.querySelectorAll(".stats .stat").forEach((s,i)=>{if(i===0||i===3) brk(firstText(s),mojibake)});
+  document.querySelectorAll(".tabs button").forEach((b,i)=>{if(i===1||i===2||i===5) brk(firstText(b),t=>i===2?"\uFFFD"+t.slice(1).replace(/./g,"▒"):mojibake(t))});
+  brk(firstText($("#rollHint")),t=>t.slice(0,9)+"\uFFFD".repeat(4)+mojibake(t.slice(13,24)));
+  brk(firstText($(".auto-toggle")),mojibake);
+  const fx=document.createElement("div"); fx.id="nullFx"; fx.setAttribute("aria-hidden","true");
+  fx.innerHTML=`<div class="crash"></div><div class="scan"></div><div class="tear" style="top:31%"></div><div class="tear" style="top:72%;animation-duration:4.1s;animation-delay:-1.3s"></div>
+    <div class="bar">⚠ 오류가 발생했습니다 · 속성 ∅ 을(를) 렌더링하는 중 처리되지 않은 예외</div>
+    <div class="err"><b>Uncaught TypeError</b>: Cannot read properties of null (reading '∅')
+    at renderStage (<i>game.js:1630:14</i>)
+    at renderMain (<i>game.js:2249:3</i>)
+    at roll (<i>game.js:2204:5</i>)
+    at HTMLButtonElement.onclick (<i>index.html:1:1</i>)
+<b>RangeError</b>: Maximum call stack size exceeded
+<b>∅</b> is not defined ▒▒▒▒▒▒▒▒ 0x00000000</div>`;
+  document.body.appendChild(fx);
+}
 function renderMain(fresh){
   const stage=$("#mainStage");
   const ids=previewIds||(state.history[0]?state.history[0].a:[]);
   renderStage(stage,ids,{serial:previewIds?null:(state.history[0]&&state.history[0].n)});
+  setNull(ids.includes("null"));
   const res=$("#result");
   if(previewIds){res.innerHTML=probHTML(ids,"미리보기 (저장되지 않음)")+`<ul class="chips">${chipsHTML(ids)}</ul>`;return}
   if(!state.history.length){res.innerHTML=`<div class="prob"><span class="lbl">아직 굴리지 않았어요</span><b>기본 이미지</b></div><p class="meta">굴리면 수십 가지 속성이 각자의 확률로 붙어요. 여러 속성이 한꺼번에 붙을 수도 있어요.</p>`;return}
@@ -1038,6 +1091,11 @@ const SHOP=[
     {id:"pk_chip",  name:"효과음 팩: 칩튠",    price:8000, desc:"8비트 게임기 소리"},
     {id:"pk_orgel", name:"효과음 팩: 오르골",  price:10000,desc:"맑고 높은 오르골 소리"},
     {id:"pk_orch",  name:"효과음 팩: 오케스트라",price:12000,desc:"현악기처럼 부드럽게 퍼지는 소리"},
+    {id:"tiersnd",  name:"등급별 소리 설정",   price:15000,desc:"희귀 이상 등급마다 소리를 켜고 끄기 (뽑아 본 등급만)"},
+  ]},
+  {cat:"자동 굴리기",items:[
+    {id:"autotier", name:"등급 멈춤 설정",     price:10000,desc:"정한 등급 이상이 나오면 자동 굴리기 멈춤 (뽑아 본 등급까지, 기본: 신화 초과)"},
+    {id:"autoattr", name:"속성 멈춤 설정",     price:20000,desc:"정한 확률 이상의 속성이 나오면 자동 굴리기 멈춤 (1/1만~1/1억, 기본: 1/1억)"},
   ]},
   {cat:"기록과 정보",items:[
     {id:"fmt",      name:"확률 표기 방식",     price:1000, desc:"지수, 전체 숫자, 한글 단위(1억 2,000만) 중 선택"},
@@ -1330,7 +1388,7 @@ async function saveFile(blob,name){
   const dl=window.claude&&window.claude.use?await window.claude.use("downloads"):null;
   if(dl){ try{ await dl.save({filename:name,data:blob}); return true; }
     catch(e){ if(e&&(e.code==="declined"||e.code==="rate_limited")) return false; } }
-  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   setTimeout(()=>URL.revokeObjectURL(a.href),5000); return true;
 }
 const shotName=(serial,ext)=>`jjyamu${serial!=null?"-No"+serial:""}.${ext}`;
@@ -1397,11 +1455,25 @@ function renderSettings(){
     row(s,label,select([["","기본"],...have.map(v=>[v.v,v.n])],c[key],v=>setCfg(key,v||undefined)),note)};
 
   let s=sec("소리");
-  row(s,"효과음",toggle(SFX.on,on=>setSfx(on)),"영웅 이상 결과의 화음과 연출 효과음");
+  row(s,"효과음",toggle(SFX.on,on=>setSfx(on)),"희귀 이상 결과의 화음과 연출 효과음");
+  if(!owns("tiersnd")) row(s,"등급별 소리",lock(["tiersnd"]));
+  else{
+    const found=TIERS.map((t,i)=>i).filter(i=>i>=TIER_SND_FROM&&tierFound(i));
+    if(!found.length) row(s,"등급별 소리",null,"희귀 이상 등급을 뽑으면 여기에 나타나요");
+    for(const i of found) row(s,TIERS[i].n+" 소리",toggle(!(c.tsnd&&c.tsnd[i]===false),on=>setCfg("tsnd",{...(c.tsnd||{}),[i]:on})));
+  }
   choice(s,"효과음 팩","pack",[{v:"chip",n:"칩튠",item:"pk_chip"},{v:"orgel",n:"오르골",item:"pk_orgel"},{v:"orch",n:"오케스트라",item:"pk_orch"}]);
   owns("click")?row(s,"굴리기 클릭음",toggle(c.click!==false,on=>setCfg("click",on))):row(s,"굴리기 클릭음",lock(["click"]));
   if(SFX.on&&(SFX.pack||owns("click"))){const b=document.createElement("button");b.type="button";b.className="set-lock";b.textContent="▶ 미리 듣기";
     b.onclick=()=>{const ctx=audioCtx();if(!ctx)return;sfxBus(ctx);revealChord(3);setTimeout(playClick,900)};row(s,"",b)}
+
+  s=sec("자동 굴리기");
+  { const opts=[2,3,4,5].filter(tierFound).map(i=>[String(i),TIERS[i].n+" 이상"]).concat([[String(AUTO_STOP_MAX),"신화 초과 (초월 이상)"]]);
+    if(!owns("autotier")) row(s,"이 등급이 나오면 멈춤",lock(["autotier"]),"지금은 신화 초과에서 멈춰요");
+    else row(s,"이 등급이 나오면 멈춤",select(opts,String(autoStopTier()),v=>setCfg("autoTier",+v)),"뽑아 본 등급까지 고를 수 있어요. 신화 초과는 항상 멈춰요");
+    const names={4:"1만",5:"10만",6:"100만",7:"1,000만",8:"1억"};
+    if(!owns("autoattr")) row(s,"이 확률의 속성이 나오면 멈춤",lock(["autoattr"]),"지금은 1/1억 이상에서 멈춰요");
+    else row(s,"이 확률의 속성이 나오면 멈춤",select([4,5,6,7,8].map(e=>[String(e),"1/"+names[e]+" 이상"]),String(autoStopAttr()),v=>setCfg("autoAttr",+v)),"1/1억 이상 속성은 항상 멈춰요"); }
 
   s=sec("화면");
   choice(s,"테마","theme",[{v:"pastel",n:"파스텔",item:"th_pastel"},{v:"paper",n:"종이 노트",item:"th_paper"},{v:"term",n:"레트로 터미널",item:"th_term"},{v:"neon",n:"한밤 네온",item:"th_neon"}]);

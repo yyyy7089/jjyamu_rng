@@ -739,6 +739,17 @@ dialog.cine::backdrop{background:transparent}
 .set-sel{border:1.5px solid var(--line);background:var(--panel);border-radius:10px;padding:5px 10px;font-size:14px}
 .set-lock{border:1.5px dashed var(--line);background:none;border-radius:10px;padding:5px 10px;font-size:13px;color:var(--muted);cursor:pointer}
 .set-lock:hover{border-color:var(--accent);color:var(--accent)}
+.set-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.set-btn{border:1.5px solid var(--line);background:var(--panel);border-radius:10px;padding:5px 12px;font-size:13px;cursor:pointer;color:var(--ink)}
+.set-btn:hover{border-color:var(--accent);color:var(--accent)}
+.set-btn.danger{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.io-box{margin:4px 0 8px;padding:10px;border:1.5px solid var(--line);border-radius:12px;background:var(--soft);display:flex;flex-direction:column;gap:8px}
+.io-box textarea{width:100%;box-sizing:border-box;min-height:84px;resize:vertical;border:1.5px solid var(--line);border-radius:8px;padding:8px;
+  font:12px/1.4 ui-monospace,Consolas,monospace;background:var(--panel);color:var(--ink);word-break:break-all}
+.io-box p{margin:0;font-size:13px}
+.io-sum{display:grid;grid-template-columns:auto 1fr 1fr;gap:2px 12px;font-size:13px}
+.io-sum b{font-weight:600}
+.io-err{color:#d33}
 .set-sw{margin:0}
 /* 통계 */
 .st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}

@@ -1494,7 +1494,102 @@ function renderSettings(){
   choice(s,"칭호","title",titles.map(i=>({v:i.id,n:i.title,item:i.id})));
   row(s,"명예의 전당 색",hofLevel()>=0?toggle(c.hof!==false,on=>setCfg("hof",on)):null,hofLevel()>=0?"상단 '포인트' 칸의 배경색이 단계에 따라 바뀌어요":"포인트를 1만 이상 쓰면 생겨요");
   owns("showcase")?row(s,"진열장 보이기",toggle(c.showcase!==false,on=>setCfg("showcase",on)),"도감에서 조합을 열어 진열장에 올릴 수 있어요"):row(s,"진열장",lock(["showcase"]));
+
+  s=sec("저장 데이터");
+  const btns=list=>{const d=document.createElement("div");d.className="set-btns";
+    for(const [t,fn,cls] of list){const b=document.createElement("button");b.type="button";b.className="set-btn"+(cls?" "+cls:"");b.textContent=t;b.onclick=fn;d.appendChild(b)}return d};
+  row(s,"내보내기",btns([["파일로 저장",()=>exportSave("file")],["코드 보기",()=>exportSave("code")]]),"지금까지의 기록, 도감, 포인트, 산 물건, 설정을 통째로 담아요");
+  row(s,"가져오기",btns([["파일 열기",()=>importPick()],["코드 붙여넣기",()=>importPaste()]]),"가져오면 지금 저장 데이터를 덮어써요");
+  const box=document.createElement("div"); box.id="ioBox"; box.hidden=true; box.className="io-box"; s.appendChild(box);
 }
+
+/* ---------- 저장 데이터 내보내기 / 가져오기 ----------
+   형식: "JJY1:" + base64(gzip(JSON)) 한 줄. JSON 안에 검사값(sum)이 있어서 잘리거나 손으로 고친 데이터는 거부함
+   (진짜 보안은 아니고, 손상·실수 방지용) */
+const SAVE_TAG="JJY1:", SAVE_SALT="jjyamu.rng/save";
+function fnv(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(36)}
+const b64=u8=>{let s="";for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function zipText(t,inflate){
+  if(typeof CompressionStream!=="function") return null;
+  const st=new Blob([t]).stream().pipeThrough(inflate?new DecompressionStream("gzip"):new CompressionStream("gzip"));
+  return new Uint8Array(await new Response(st).arrayBuffer());
+}
+async function makeSaveCode(){
+  const data=JSON.stringify(serialize());
+  const json=JSON.stringify({app:"jjyamu.rng",at:Date.now(),sum:fnv(SAVE_SALT+data),data});
+  const z=await zipText(json).catch(()=>null);
+  return z?SAVE_TAG+b64(z):"JJY0:"+b64(new TextEncoder().encode(json));   // 압축을 못 쓰는 브라우저면 압축 없이
+}
+async function readSaveCode(code){
+  code=String(code||"").replace(/\s+/g,"");
+  let json;
+  try{
+    if(code.startsWith(SAVE_TAG)) json=new TextDecoder().decode(await zipText(unb64(code.slice(SAVE_TAG.length)),true));
+    else if(code.startsWith("JJY0:")) json=new TextDecoder().decode(unb64(code.slice(5)));
+    else throw 0;
+  }catch(e){ throw new Error("jjyamu.rng 저장 코드가 아니에요. 처음부터 끝까지 빠짐없이 붙여넣었는지 확인해 주세요."); }
+  let o; try{o=JSON.parse(json)}catch(e){throw new Error("저장 데이터를 읽지 못했어요.")}
+  if(!o||o.app!=="jjyamu.rng"||typeof o.data!=="string") throw new Error("jjyamu.rng 저장 데이터가 아니에요.");
+  if(fnv(SAVE_SALT+o.data)!==o.sum) throw new Error("저장 데이터가 손상됐거나 수정됐어요.");
+  const st=deserialize(JSON.parse(o.data)); if(!st) throw new Error("저장 데이터를 읽지 못했어요.");
+  return {st,at:o.at};
+}
+const ioBox=()=>$("#ioBox");
+async function exportSave(mode){
+  const code=await makeSaveCode();
+  if(mode==="file"){
+    const d=new Date(), p=n=>String(n).padStart(2,"0");
+    const ok=await saveFile(new Blob([code],{type:"text/plain"}),`jjyamu-save-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`);
+    if(ok) toast("저장 파일을 만들었어요.");
+    return;
+  }
+  const box=ioBox(); box.hidden=false;
+  box.innerHTML=`<p>아래 코드를 통째로 복사해 두세요. 다른 기기나 브라우저의 '코드 붙여넣기'에 넣으면 그대로 이어서 할 수 있어요.</p>
+    <textarea readonly aria-label="저장 코드"></textarea><div class="set-btns"><button type="button" class="set-btn" data-a="copy">복사</button><button type="button" class="set-btn" data-a="close">닫기</button></div>`;
+  const ta=box.querySelector("textarea"); ta.value=code; ta.focus(); ta.select();
+  box.querySelector('[data-a="copy"]').onclick=async()=>{
+    try{await navigator.clipboard.writeText(code);toast("코드를 복사했어요.")}
+    catch(e){ta.focus();ta.select();try{document.execCommand("copy");toast("코드를 복사했어요.")}catch(_){toast("자동 복사가 막혀 있어요. 선택된 코드를 직접 복사해 주세요.")}}
+  };
+  box.querySelector('[data-a="close"]').onclick=()=>{box.hidden=true;box.innerHTML=""};
+}
+function importPick(){
+  const inp=document.createElement("input"); inp.type="file"; inp.accept=".txt,text/plain";
+  inp.onchange=async()=>{const f=inp.files&&inp.files[0]; if(f) importPreview(await f.text())};
+  inp.click();
+}
+function importPaste(){
+  const box=ioBox(); box.hidden=false;
+  box.innerHTML=`<p>내보낸 저장 코드를 붙여넣으세요.</p><textarea aria-label="저장 코드 붙여넣기" placeholder="JJY1:..."></textarea>
+    <div class="set-btns"><button type="button" class="set-btn" data-a="go">확인</button><button type="button" class="set-btn" data-a="close">취소</button></div>`;
+  const ta=box.querySelector("textarea"); ta.focus();
+  box.querySelector('[data-a="go"]').onclick=()=>importPreview(ta.value);
+  box.querySelector('[data-a="close"]').onclick=()=>{box.hidden=true;box.innerHTML=""};
+}
+async function importPreview(code){
+  const box=ioBox(); box.hidden=false;
+  let r; try{r=await readSaveCode(code)}catch(e){
+    box.innerHTML=`<p class="io-err">${esc(e.message)}</p><div class="set-btns"><button type="button" class="set-btn" data-a="close">닫기</button></div>`;
+    box.querySelector('[data-a="close"]').onclick=()=>{box.hidden=true;box.innerHTML=""}; return;
+  }
+  const {st,at}=r, n=v=>v.toLocaleString("ko-KR");
+  const line=(k,a,b)=>`<span>${k}</span><span>${a}</span><b>${b}</b>`;
+  const found=x=>ATTRS.filter(a=>(x.attrs[a.id]||0)>0).length;
+  box.innerHTML=`<p>${at?new Date(at).toLocaleString("ko-KR")+"에 내보낸 ":""}저장 데이터예요. 지금 데이터를 이걸로 바꿀까요? <b>되돌릴 수 없어요.</b></p>
+    <div class="io-sum"><span></span><span>지금</span><b>가져올 데이터</b>
+      ${line("굴린 횟수",n(state.total),n(st.total))}${line("모은 조합",n(Object.keys(state.combos).length),n(Object.keys(st.combos).length))}
+      ${line("발견한 속성",found(state)+"/"+ATTRS.length,found(st)+"/"+ATTRS.length)}${line("포인트",n(state.points),n(st.points))}</div>
+    <div class="set-btns"><button type="button" class="set-btn danger" data-a="go">덮어쓰기</button><button type="button" class="set-btn" data-a="close">취소</button></div>`;
+  box.querySelector('[data-a="close"]').onclick=()=>{box.hidden=true;box.innerHTML=""};
+  box.querySelector('[data-a="go"]').onclick=()=>{
+    if(AUTO.on) setAuto(false);
+    previewIds=null; lastRollInfo=null;
+    state=st; persist(); renderAll(); showTab("set");
+    toast("저장 데이터를 가져왔어요.");
+  };
+}
+
 
 /* ---------- 통계 탭 ---------- */
 function renderStatsPane(){
@@ -1530,10 +1625,30 @@ function renderAll(){applyLook();renderMain(false);renderStats();renderPanes()}
 /* boot */
 const local=loadLocal(); if(local) state=local;
 setupDev();
-/* 숨은 진입: 제목(jjyamu.rng)을 2초 안에 5번 누르면 개발용 패널이 열림 */
-(function(){let n=0,t0=0;const h1=document.querySelector("h1");
-  h1.addEventListener("click",()=>{const now=Date.now();if(now-t0>2000){n=0;t0=now}
-    if(++n>=5){n=0;setupDev(true);$("#dev").scrollIntoView({behavior:"smooth",block:"center"})}});})();
+/* 숨은 진입:
+   1) 제목(jjyamu.rng)을 3초 안에 정확히 7번 누르고 손을 뗌 (6번·8번은 무효)
+      → 성공하면 '굴린 횟수' 칸이 아주 살짝 한 번 깜빡임
+   2) 그 뒤 6초 안에 '굴린 횟수' 칸을 2초 동안 꾹 누르고 있음 (중간에 떼면 무효) */
+(function(){let n=0,t0=0,armed=0,hold=null,chk=null;const h1=document.querySelector("h1");
+  const pill=document.querySelector(".stats .stat");
+  h1.addEventListener("click",()=>{const now=Date.now();
+    if(!n||now-t0>3000){n=0;t0=now}
+    n++; clearTimeout(chk); armed=0;
+    chk=setTimeout(()=>{   // 마지막 클릭 뒤 0.5초 동안 더 안 누르면 판정
+      if(n===7){armed=Date.now(); pill.animate([{opacity:1},{opacity:.55},{opacity:1}],{duration:260})}
+      n=0; t0=0;
+    },500);
+  });
+  const cancel=()=>{clearTimeout(hold);hold=null};
+  pill.style.touchAction="none"; pill.style.userSelect="none"; pill.style.webkitUserSelect="none";
+  pill.addEventListener("contextmenu",e=>{ if(armed) e.preventDefault() });   // 휴대폰에서 꾹 눌렀을 때 메뉴가 뜨지 않게
+  pill.addEventListener("pointerdown",e=>{
+    if(!armed||Date.now()-armed>6000) return;
+    try{pill.setPointerCapture(e.pointerId)}catch(_){}
+    cancel(); hold=setTimeout(()=>{hold=null;armed=0;setupDev(true);$("#dev").scrollIntoView({behavior:"smooth",block:"center"})},2000);
+  });
+  for(const ev of ["pointerup","pointercancel"]) pill.addEventListener(ev,()=>{ if(hold){cancel();armed=0} });
+})();
 renderAll();
 requestAnimationFrame(tick);
 initRemote();
